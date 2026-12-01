@@ -28,11 +28,11 @@ const cormorant = localFont({
   display: 'swap',
 });
 
-const jakarta = localFont({
-  src: './fonts/jakarta-3.woff2',
-  weight: '400 700',
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
+  weight: '100 900',
   style: 'normal',
-  variable: '--font-jakarta',
+  variable: '--font-inter',
   display: 'swap',
 });
 
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
     description: SITE_INFO.description,
     images: [
       {
-        url: '/images/travel/swiss-alps.jpg',
+        url: '/images/travel/swiss-alps2.jpg',
         width: 1280,
         height: 853,
         alt: `${BRAND_NAME} Editorial Luxury Travel`,
@@ -82,7 +82,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${cormorant.variable} ${jakarta.variable} ${jetbrains.variable}`}
+      className={`${cormorant.variable} ${inter.variable} ${jetbrains.variable}`}
     >
       <body className="min-h-screen bg-[#F6F1E7] text-[#14301F] antialiased selection:bg-[#B08D57] selection:text-[#F6F1E7]">
         <a

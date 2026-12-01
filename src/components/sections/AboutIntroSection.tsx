@@ -48,7 +48,7 @@ export function AboutIntroSection() {
   return (
     <section
       ref={sectionRef}
-      className="relative overflow-hidden border-t border-[#14301F]/12 bg-[#F6F1E7] py-24 text-[#14301F] sm:py-32"
+      className="relative overflow-hidden border-t border-[#14301F]/12 bg-[#F6F1E7] pb-24 pt-28 text-[#14301F] sm:pb-32 sm:pt-36"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-10">
         <div className="grid items-center gap-16 lg:grid-cols-12">

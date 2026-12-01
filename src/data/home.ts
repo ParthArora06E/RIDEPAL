@@ -9,7 +9,7 @@ import type {
 
 export const HERO_MEDIA = {
   videoUrl: 'https://videos.pexels.com/video-files/1093662/1093662-hd_1920_1080_30fps.mp4',
-  posterUrl: '/images/travel/swiss-alps.jpg',
+  posterUrl: '/images/travel/swiss-alps2.jpg',
 };
 
 export const HOME_STATS = [
