@@ -68,6 +68,7 @@ export function Navbar() {
 
   const useLightTextAtTop = !scrolled && isDarkHeroRoute;
   const hideHeader = hidden || (isHomePage && !pastHero && !mobileOpen);
+  const showCreamBar = scrolled || (!isDarkHeroRoute && !isHomePage);
 
   return (
     <>
@@ -79,10 +80,10 @@ export function Navbar() {
         className={`fixed left-0 right-0 top-0 z-40 transition-colors duration-400 ${
           hideHeader ? 'pointer-events-none' : ''
         } ${
-          scrolled
-            ? 'border-b border-[#14301F]/12 bg-[#F6F1E7]/95 text-[#14301F] backdrop-blur-md'
+          showCreamBar
+            ? 'border-b border-[#14301F]/12 bg-[#F6F1E7]/94 text-[#14301F] backdrop-blur-md'
             : useLightTextAtTop
-              ? 'bg-gradient-to-b from-[#0D2115]/60 to-transparent text-[#F6F1E7]'
+              ? 'bg-gradient-to-b from-[#0D2115]/65 to-transparent text-[#F6F1E7]'
               : 'bg-transparent text-[#14301F]'
         }`}
       >
@@ -113,7 +114,8 @@ export function Navbar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`hover-underline relative rounded-sm py-1 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
+                    aria-current={active ? 'page' : undefined}
+                    className={`hover-underline relative flex flex-col items-center rounded-sm py-1 text-[11px] font-medium uppercase tracking-[0.2em] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
                       active
                         ? 'text-[#B08D57]'
                         : useLightTextAtTop
@@ -121,7 +123,17 @@ export function Navbar() {
                           : 'text-[#14301F]/80 hover:text-[#14301F]'
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    {active && (
+                      <motion.span
+                        layoutId="navbar-active-indicator"
+                        aria-hidden="true"
+                        className="absolute -bottom-1.5 flex items-center gap-1"
+                      >
+                        <span className="h-[1.5px] w-4 rounded-full bg-[#B08D57]" />
+                        <span className="h-1 w-1 rounded-full bg-[#B08D57]" />
+                      </motion.span>
+                    )}
                   </Link>
                 </li>
               );

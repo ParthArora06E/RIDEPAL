@@ -3,13 +3,22 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, MessageCircle, SlidersHorizontal, Star, X } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  SlidersHorizontal,
+  Star,
+  X,
+} from 'lucide-react';
 import { PACKAGES } from '@/data/packages';
+import { DESTINATIONS } from '@/data/destinations';
 import type { TravelType } from '@/types/travel';
-import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { BlurImage } from '@/components/ui/BlurImage';
-import { AnimatedText } from '@/components/ui/AnimatedText';
+import { PageHero } from '@/components/ui/PageHero';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { JourneyCtaBand } from '@/components/ui/JourneyCtaBand';
 import { EASE_EDITORIAL } from '@/lib/motion';
 
 const TYPES: ('All' | TravelType)[] = [
@@ -23,9 +32,10 @@ const TYPES: ('All' | TravelType)[] = [
 ];
 
 type DurationFilter = 'all' | 'short' | 'extended';
-type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating';
+type SortOption = 'popular' | 'price-asc' | 'price-desc' | 'duration-asc' | 'duration-desc';
 
 export function PackagesClient() {
+  const reduced = Boolean(useReducedMotion());
   const searchParams = useSearchParams();
   const initialType = searchParams.get('type') as TravelType | null;
   const initialDest = searchParams.get('destination') || '';
@@ -35,8 +45,15 @@ export function PackagesClient() {
   );
   const [duration, setDuration] = useState<DurationFilter>('all');
   const [maxPrice, setMaxPrice] = useState<number>(10000);
-  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [sortBy, setSortBy] = useState<SortOption>('popular');
   const [destFilter, setDestFilter] = useState(initialDest);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
+  const activeFilterCount =
+    Number(selectedType !== 'All') +
+    Number(duration !== 'all') +
+    Number(maxPrice < 10000) +
+    Number(Boolean(destFilter));
 
   const filtered = useMemo(() => {
     let list = PACKAGES.filter((pkg) => {
@@ -52,10 +69,14 @@ export function PackagesClient() {
       list = [...list].sort((a, b) => a.price - b.price);
     } else if (sortBy === 'price-desc') {
       list = [...list].sort((a, b) => b.price - a.price);
-    } else if (sortBy === 'rating') {
-      list = [...list].sort((a, b) => b.rating - a.rating);
+    } else if (sortBy === 'duration-asc') {
+      list = [...list].sort((a, b) => a.durationDays - b.durationDays);
+    } else if (sortBy === 'duration-desc') {
+      list = [...list].sort((a, b) => b.durationDays - a.durationDays);
     } else {
-      list = [...list].sort((a, b) => Number(b.featured) - Number(a.featured));
+      list = [...list].sort(
+        (a, b) => Number(b.featured) - Number(a.featured) || b.reviewsCount - a.reviewsCount
+      );
     }
 
     return list;
@@ -65,261 +86,378 @@ export function PackagesClient() {
     setSelectedType('All');
     setDuration('all');
     setMaxPrice(10000);
-    setSortBy('featured');
+    setSortBy('popular');
     setDestFilter('');
   };
 
+  const renderFilterControls = () => (
+    <div className="space-y-6">
+      <div>
+        <label
+          htmlFor="pkg-sort"
+          className="font-mono-label block text-[10px] uppercase tracking-[0.2em] text-[#B08D57]"
+        >
+          Sort By
+        </label>
+        <select
+          id="pkg-sort"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as SortOption)}
+          className="mt-2 min-h-[44px] w-full rounded-xl border border-[#14301F]/18 bg-[#F6F1E7]/50 px-3.5 py-2 font-sans text-sm text-[#14301F] focus:border-[#B08D57] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+        >
+          <option value="popular">Popular First</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="duration-asc">Duration: Shortest</option>
+          <option value="duration-desc">Duration: Longest</option>
+        </select>
+      </div>
+
+      <div>
+        <label
+          htmlFor="pkg-dest"
+          className="font-mono-label block text-[10px] uppercase tracking-[0.2em] text-[#B08D57]"
+        >
+          Destination
+        </label>
+        <select
+          id="pkg-dest"
+          value={destFilter}
+          onChange={(e) => setDestFilter(e.target.value)}
+          className="mt-2 min-h-[44px] w-full rounded-xl border border-[#14301F]/18 bg-[#F6F1E7]/50 px-3.5 py-2 font-sans text-sm text-[#14301F] focus:border-[#B08D57] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+        >
+          <option value="">All Destinations</option>
+          {DESTINATIONS.map((d) => (
+            <option key={d.slug} value={d.slug}>
+              {d.name} ({d.country})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <span className="font-mono-label block text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
+          Duration
+        </span>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'all', label: 'Any Length' },
+              { id: 'short', label: '4–7 Days' },
+              { id: 'extended', label: '8+ Days' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setDuration(opt.id)}
+              className={`min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
+                duration === opt.id
+                  ? 'bg-[#14301F] text-[#F6F1E7]'
+                  : 'border border-[#14301F]/15 bg-[#F6F1E7]/50 text-[#14301F] hover:border-[#B08D57]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="pkg-budget"
+          className="font-mono-label flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-[#B08D57]"
+        >
+          <span>Max Budget</span>
+          <span className="font-semibold text-[#14301F]">
+            Up to ${maxPrice.toLocaleString()}
+          </span>
+        </label>
+        <input
+          id="pkg-budget"
+          type="range"
+          min={3000}
+          max={10000}
+          step={500}
+          value={maxPrice}
+          onChange={(e) => setMaxPrice(Number(e.target.value))}
+          className="mt-3 h-2 w-full cursor-pointer accent-[#B08D57]"
+        />
+        <div className="font-mono-label mt-1.5 flex justify-between text-[10px] text-[#68706A]">
+          <span>$3,000</span>
+          <span>$10,000</span>
+        </div>
+      </div>
+
+      <div>
+        <span className="font-mono-label block text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
+          Travel Style
+        </span>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {TYPES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setSelectedType(item)}
+              className={`min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
+                selectedType === item
+                  ? 'bg-[#14301F] text-[#F6F1E7]'
+                  : 'border border-[#14301F]/15 bg-[#F6F1E7]/50 text-[#14301F] hover:border-[#B08D57]'
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeFilterCount > 0 && (
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#14301F]/20 px-4 py-2 font-mono-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#14301F] transition-colors hover:border-[#B08D57] hover:text-[#B08D57]"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Reset All Filters</span>
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="bg-[#F6F1E7] text-[#14301F]">
-      {/* Editorial Light Header */}
-      <section className="border-b border-[#14301F]/14 pb-16 pt-36 sm:pb-20 sm:pt-44">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-5 px-6 lg:px-10">
-          <span className="font-mono-label text-[10px] uppercase tracking-[0.28em] text-[#B08D57]">
-            Curated Blueprints · {PACKAGES.length} Journeys
-          </span>
-          <h1 className="font-display max-w-4xl text-[clamp(2.8rem,6.4vw,5.4rem)] font-light leading-[1.08] tracking-[-0.025em]">
-            <AnimatedText text="Signature journeys ready to make" mode="words" immediate />{' '}
-            <em className="italic text-[#B08D57]">
-              <AnimatedText text="yours." mode="words" immediate delay={0.18} />
-            </em>
-          </h1>
-          <p className="max-w-2xl text-base leading-relaxed text-[#68706A] sm:text-lg">
-            Refine by duration, budget, or journey style, then open WhatsApp directly to tailor any itinerary.
-          </p>
+      <PageHero
+        eyebrow={`Curated Blueprints · ${PACKAGES.length} Journeys`}
+        title="Signature voyages ready to make yours."
+        italicWord="yours."
+        subtitle="Filter by duration, budget, destination, or journey mood—each itinerary adapts privately around your dates."
+        breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Packages' }]}
+        image={{
+          src: '/images/travel/patagonia.jpg',
+          alt: 'Patagonia glacial valley bathed in golden afternoon light',
+        }}
+      />
+
+      <section className="mx-auto max-w-7xl px-6 py-16 sm:py-24 lg:px-10 lg:py-28">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <SectionHeader
+            eyebrow="Route Archive"
+            title="Hand-tuned multi-day blueprints."
+            italicWord="multi-day"
+            className="w-full"
+          />
         </div>
-      </section>
 
-      <section className="mx-auto max-w-7xl px-6 py-12 lg:px-10">
-        <div className="rounded-2xl border border-[#14301F]/14 bg-white p-6 sm:p-8">
-          <div className="flex flex-wrap items-center gap-2">
-            {TYPES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setSelectedType(item)}
-                className={`relative rounded-full px-4 py-2 text-xs font-medium tracking-wide transition-colors ${
-                  selectedType === item
-                    ? 'text-[#F6F1E7]'
-                    : 'bg-[#F6F1E7] text-[#68706A] hover:text-[#14301F]'
-                }`}
-              >
-                {selectedType === item && (
-                  <motion.span
-                    layoutId="packageTypeChip"
-                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                    className="absolute inset-0 rounded-full bg-[#14301F]"
-                  />
-                )}
-                <span className="relative z-10">{item}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-6 grid gap-6 border-t border-[#14301F]/12 pt-6 md:grid-cols-3 md:items-center">
-            <div>
-              <span className="font-mono-label block text-[10px] uppercase tracking-[0.2em] text-[#68706A]">
-                Duration
+        {/* Mobile Filter Bottom-Sheet Trigger */}
+        <div className="mt-8 flex items-center justify-between gap-4 lg:hidden">
+          <p className="font-mono-label text-xs uppercase tracking-[0.18em] text-[#68706A]">
+            Showing <strong className="text-[#14301F]">{filtered.length}</strong>{' '}
+            {filtered.length === 1 ? 'journey' : 'journeys'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#14301F]/25 bg-white px-5 py-2.5 font-mono-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#14301F] shadow-sm"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#B08D57]" aria-hidden="true" />
+            <span>Filter &amp; Sort</span>
+            {activeFilterCount > 0 && (
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#B08D57] text-[10px] text-white">
+                {activeFilterCount}
               </span>
-              <div className="mt-2 flex gap-2">
-                {[
-                  { id: 'all', label: 'Any Length' },
-                  { id: 'short', label: '5–7 Days' },
-                  { id: 'extended', label: '8+ Days' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDuration(opt.id as DurationFilter)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs transition-colors ${
-                      duration === opt.id
-                        ? 'bg-[#B08D57] font-medium text-[#F6F1E7]'
-                        : 'bg-[#F6F1E7] text-[#68706A] hover:text-[#14301F]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
+          </button>
+        </div>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="max-price-slider"
-                  className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#68706A]"
-                >
-                  Max Budget / Guest
-                </label>
-                <span className="font-display text-xl font-medium text-[#14301F]">
-                  ${maxPrice.toLocaleString()}
+        <div className="mt-10 grid gap-10 lg:grid-cols-12">
+          {/* Desktop Sticky Sidebar */}
+          <aside className="hidden lg:col-span-3 lg:block">
+            <div className="sticky top-28 rounded-2xl border border-[#14301F]/14 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex items-center justify-between border-b border-[#14301F]/12 pb-4">
+                <span className="font-mono-label flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#14301F]">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#B08D57]" aria-hidden="true" />
+                  <span>Refine Search</span>
+                </span>
+                <span className="font-mono-label text-[10px] text-[#68706A]">
+                  {filtered.length} found
                 </span>
               </div>
-              <input
-                id="max-price-slider"
-                type="range"
-                min={3000}
-                max={10000}
-                step={250}
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#EDE4D3] accent-[#14301F]"
-              />
+              {renderFilterControls()}
             </div>
+          </aside>
 
-            <div className="flex items-center justify-between gap-3 md:justify-end">
-              <div className="flex items-center gap-2 text-xs text-[#68706A]">
-                <SlidersHorizontal className="h-4 w-4 text-[#B08D57]" />
-                <span>Sort:</span>
+          {/* Main 2-Column Package Grid */}
+          <div className="lg:col-span-9">
+            <motion.div layout={!reduced} className="grid gap-7 md:grid-cols-2">
+              <AnimatePresence mode="popLayout">
+                {filtered.map((pkg, idx) => (
+                  <motion.article
+                    key={pkg.id}
+                    layout={!reduced}
+                    initial={reduced ? false : { opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? undefined : { opacity: 0, scale: 0.96 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: Math.min(idx * 0.04, 0.2),
+                      ease: EASE_EDITORIAL,
+                    }}
+                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#B08D57]/45 hover:shadow-xl hover:shadow-[#14301F]/10"
+                  >
+                    <Link
+                      href={`/packages/${pkg.slug}`}
+                      className="relative block h-64 w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+                    >
+                      <BlurImage
+                        src={pkg.heroImage}
+                        alt={pkg.title}
+                        fill
+                        sizes="(max-width: 768px) 95vw, (max-width: 1200px) 46vw, 35vw"
+                        className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      />
+                      <span className="font-mono-label absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#F6F1E7]/95 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-[#14301F]">
+                        <Clock className="h-3 w-3 text-[#B08D57]" aria-hidden="true" />
+                        <span>{pkg.durationLabel}</span>
+                      </span>
+                      <span className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-1 rounded-full bg-[#14301F]/90 px-3 py-1 text-xs font-medium text-[#F6F1E7]">
+                        <Star className="h-3.5 w-3.5 fill-[#B08D57] text-[#B08D57]" aria-hidden="true" />
+                        <span>
+                          {pkg.rating} ({pkg.reviewsCount})
+                        </span>
+                      </span>
+                    </Link>
+
+                    <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+                      <div>
+                        <div className="font-mono-label flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
+                          <span>{pkg.destinationName}</span>
+                          <span className="text-[#68706A]">{pkg.type}</span>
+                        </div>
+
+                        <Link
+                          href={`/packages/${pkg.slug}`}
+                          className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+                        >
+                          <h2 className="font-display mt-2 text-2xl font-normal leading-[1.12] text-[#14301F] transition-colors group-hover:text-[#967440] sm:text-[28px]">
+                            {pkg.title}
+                          </h2>
+                        </Link>
+
+                        {/* 3 Short Inclusions with Check Icons */}
+                        <ul
+                          aria-label="Key inclusions"
+                          className="mt-4 space-y-2 border-t border-[#14301F]/10 pt-4 text-xs text-[#68706A]"
+                        >
+                          {pkg.included.slice(0, 3).map((inc) => (
+                            <li key={inc} className="flex items-start gap-2">
+                              <Check
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B08D57]"
+                                aria-hidden="true"
+                              />
+                              <span className="line-clamp-1">{inc}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#14301F]/12 pt-4">
+                        <div>
+                          <span className="font-mono-label block text-[9px] uppercase tracking-[0.18em] text-[#68706A]">
+                            From
+                          </span>
+                          <span className="font-display text-2xl font-medium text-[#14301F]">
+                            ${pkg.price.toLocaleString()}
+                          </span>
+                        </div>
+
+                        <Link
+                          href={`/packages/${pkg.slug}`}
+                          className="group/btn inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#14301F] pl-4 pr-2 font-mono-label text-[10px] font-semibold uppercase tracking-[0.16em] text-[#F6F1E7] transition-colors hover:bg-[#B08D57] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+                        >
+                          <span>View details</span>
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F6F1E7]/15">
+                            <ArrowUpRight
+                              className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:rotate-45"
+                              aria-hidden="true"
+                            />
+                          </span>
+                        </Link>
+                      </div>
+                    </div>
+                  </motion.article>
+                ))}
+              </AnimatePresence>
+            </motion.div>
+
+            {filtered.length === 0 && (
+              <div className="rounded-2xl border border-[#14301F]/14 bg-white p-12 text-center">
+                <p className="font-display text-3xl font-light text-[#14301F]">
+                  No curated routes match those exact filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-6 min-h-[44px] rounded-full bg-[#14301F] px-7 py-3 font-mono-label text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F6F1E7] transition-colors hover:bg-[#B08D57]"
+                >
+                  Reset Filters
+                </button>
               </div>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortOption)}
-                aria-label="Sort packages"
-                className="rounded-full border border-[#14301F]/15 bg-[#F6F1E7] px-4 py-2 text-xs font-medium text-[#14301F] focus:border-[#B08D57] focus:outline-none"
-              >
-                <option value="featured">Recommended</option>
-                <option value="price-asc">Price: Low to High</option>
-                <option value="price-desc">Price: High to Low</option>
-                <option value="rating">Highest Rated</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <p className="font-mono-label text-[11px] uppercase tracking-[0.2em] text-[#68706A]">
-              {filtered.length} {filtered.length === 1 ? 'Journey' : 'Journeys'} Found
-            </p>
-            {destFilter && (
-              <button
-                type="button"
-                onClick={() => setDestFilter('')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14301F] px-3 py-1 text-xs text-[#F6F1E7]"
-              >
-                <span>Destination: {destFilter}</span>
-                <X className="h-3.5 w-3.5" />
-              </button>
             )}
           </div>
-
-          {(selectedType !== 'All' || duration !== 'all' || maxPrice < 10000 || destFilter) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14301F] hover:text-[#B08D57]"
-            >
-              <X className="h-3.5 w-3.5" />
-              Clear all filters
-            </button>
-          )}
         </div>
-
-        <motion.div layout className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
-            {filtered.map((pkg, idx) => {
-              const waHref = buildWhatsAppLink({
-                type: 'package',
-                title: pkg.title,
-                duration: pkg.durationLabel,
-              });
-              return (
-                <motion.article
-                  key={pkg.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{
-                    duration: 0.5,
-                    delay: Math.min(idx * 0.04, 0.2),
-                    ease: EASE_EDITORIAL,
-                  }}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 transition-shadow duration-500 hover:shadow-xl hover:shadow-[#14301F]/10"
-                >
-                  <Link
-                    href={`/packages/${pkg.slug}`}
-                    data-cursor="View"
-                    className="relative block h-64 w-full overflow-hidden rounded-xl"
-                  >
-                    <BlurImage
-                      src={pkg.heroImage}
-                      alt={pkg.title}
-                      fill
-                      sizes="(max-width: 768px) 92vw, 32vw"
-                      className="object-cover transition-transform duration-700 group-hover:scale-106"
-                    />
-                    <span className="font-mono-label absolute left-3.5 top-3.5 rounded-full bg-[#F6F1E7]/95 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-[#14301F]">
-                      {pkg.type}
-                    </span>
-                    <span className="absolute bottom-3.5 left-3.5 flex items-center gap-1 rounded-full bg-[#14301F]/90 px-3 py-1 text-xs font-medium text-[#F6F1E7]">
-                      <Star className="h-3.5 w-3.5 fill-[#B08D57] text-[#B08D57]" />
-                      {pkg.rating} ({pkg.reviewsCount})
-                    </span>
-                  </Link>
-
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <div>
-                      <div className="font-mono-label flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-[#B08D57]">
-                        <span>{pkg.destinationName}</span>
-                        <span className="flex items-center gap-1 text-[#68706A]">
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {pkg.durationLabel}
-                        </span>
-                      </div>
-                      <Link href={`/packages/${pkg.slug}`}>
-                        <h2 className="font-display mt-2 text-2xl font-normal leading-[1.12] text-[#14301F] transition-colors group-hover:text-[#B08D57]">
-                          {pkg.title}
-                        </h2>
-                      </Link>
-                      <p className="mt-2 line-clamp-2 text-sm text-[#68706A]">
-                        {pkg.shortDescription}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between border-t border-[#14301F]/12 pt-4">
-                      <div>
-                        <span className="font-mono-label block text-[9px] uppercase tracking-[0.18em] text-[#68706A]">
-                          From
-                        </span>
-                        <span className="font-display text-2xl font-medium text-[#14301F]">
-                          ${pkg.price.toLocaleString()}
-                        </span>
-                      </div>
-
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-cursor="WhatsApp"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#14301F] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F6F1E7] transition-colors group-hover:bg-[#B08D57]"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Enquire</span>
-                      </a>
-                    </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
-
-        {filtered.length === 0 && (
-          <div className="mt-12 rounded-2xl border border-[#14301F]/14 bg-white p-12 text-center">
-            <p className="font-display text-3xl font-light text-[#14301F]">
-              No curated routes match those exact filters.
-            </p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-5 rounded-full bg-[#14301F] px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F1E7]"
-            >
-              Reset Filters
-            </button>
-          </div>
-        )}
       </section>
+
+      {/* Mobile Bottom Sheet Filter Drawer */}
+      <AnimatePresence>
+        {mobileSheetOpen && (
+          <motion.div
+            initial={reduced ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-end bg-[#0D2115]/60 backdrop-blur-sm lg:hidden"
+            onClick={() => setMobileSheetOpen(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filter and sort packages"
+              initial={reduced ? false : { y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ duration: 0.35, ease: EASE_EDITORIAL }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl border-t border-[#14301F]/15 bg-white p-6 pb-8 shadow-2xl"
+            >
+              <div className="mb-5 flex items-center justify-between border-b border-[#14301F]/12 pb-4">
+                <span className="font-mono-label text-xs font-semibold uppercase tracking-[0.2em] text-[#14301F]">
+                  Filter &amp; Sort ({filtered.length})
+                </span>
+                <button
+                  type="button"
+                  aria-label="Close filters"
+                  onClick={() => setMobileSheetOpen(false)}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-[#14301F]/20 text-[#14301F]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {renderFilterControls()}
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                className="mt-6 min-h-[48px] w-full rounded-full bg-[#14301F] font-mono-label text-xs font-semibold uppercase tracking-[0.18em] text-[#F6F1E7]"
+              >
+                Apply Filters ({filtered.length})
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <JourneyCtaBand
+        titleBefore="Looking for a custom multi-country "
+        titleItalic="itinerary?"
+      />
     </div>
   );
 }

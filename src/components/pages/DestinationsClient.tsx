@@ -2,38 +2,78 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowUpRight, MapPin, MessageCircle, Search, Star, X } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { ArrowUpRight, Compass, MapPin, Search, Sparkles, Star, X } from 'lucide-react';
 import { DESTINATIONS } from '@/data/destinations';
-import type { Region, Season, TravelType } from '@/types/travel';
-import { buildWhatsAppLink } from '@/lib/whatsapp';
+import { PACKAGES } from '@/data/packages';
 import { BlurImage } from '@/components/ui/BlurImage';
-import { AnimatedText } from '@/components/ui/AnimatedText';
+import { PageHero } from '@/components/ui/PageHero';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { JourneyCtaBand } from '@/components/ui/JourneyCtaBand';
 import { EASE_EDITORIAL } from '@/lib/motion';
 
-const REGIONS: ('All' | Region)[] = ['All', 'Asia', 'Europe', 'Africa', 'Americas'];
-const TYPES: ('All' | TravelType)[] = [
+const FILTER_CHIPS = [
   'All',
-  'Adventure',
-  'Wellness Retreat',
-  'Cultural Journey',
-  'Island Holiday',
-  'Honeymoon',
-];
-const SEASONS: ('All' | Season)[] = ['All', 'Spring', 'Summer', 'Autumn', 'Winter'];
+  'India',
+  'Asia',
+  'Europe',
+  'Africa',
+  'Americas',
+  'Mountains',
+  'Beach',
+  'Heritage & Culture',
+  'Wellness',
+] as const;
+
+type FilterChip = (typeof FILTER_CHIPS)[number];
 
 export function DestinationsClient() {
+  const reduced = Boolean(useReducedMotion());
   const [search, setSearch] = useState('');
-  const [region, setRegion] = useState<'All' | Region>('All');
-  const [type, setType] = useState<'All' | TravelType>('All');
-  const [season, setSeason] = useState<'All' | Season>('All');
+  const [activeChip, setActiveChip] = useState<FilterChip>('All');
+
+  const destinationMeta = useMemo(() => {
+    return new Map(
+      DESTINATIONS.map((dest) => {
+        const matchingPkgs = PACKAGES.filter((p) => p.destinationSlug === dest.slug);
+        const minPrice =
+          matchingPkgs.length > 0
+            ? Math.min(...matchingPkgs.map((p) => p.price))
+            : 3200;
+        const toursCount = Math.max(1, matchingPkgs.length);
+        return [dest.slug, { minPrice, toursCount }];
+      })
+    );
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return DESTINATIONS.filter((d) => {
-      if (region !== 'All' && d.region !== region) return false;
-      if (type !== 'All' && d.type !== type) return false;
-      if (season !== 'All' && d.season !== season) return false;
+      if (activeChip === 'India' && d.country !== 'India') return false;
+      if (activeChip === 'Asia' && d.region !== 'Asia') return false;
+      if (activeChip === 'Europe' && d.region !== 'Europe') return false;
+      if (activeChip === 'Africa' && d.region !== 'Africa') return false;
+      if (activeChip === 'Americas' && d.region !== 'Americas') return false;
+      if (
+        activeChip === 'Mountains' &&
+        !['swiss-alps', 'patagonia', 'ladakh'].includes(d.slug)
+      ) {
+        return false;
+      }
+      if (
+        activeChip === 'Beach' &&
+        !['maldives', 'bali', 'santorini', 'thailand'].includes(d.slug) &&
+        d.type !== 'Island Holiday'
+      ) {
+        return false;
+      }
+      if (activeChip === 'Heritage & Culture' && d.type !== 'Cultural Journey') {
+        return false;
+      }
+      if (activeChip === 'Wellness' && d.type !== 'Wellness Retreat') {
+        return false;
+      }
+
       if (
         q &&
         !d.name.toLowerCase().includes(q) &&
@@ -44,214 +84,231 @@ export function DestinationsClient() {
       }
       return true;
     });
-  }, [search, region, type, season]);
+  }, [search, activeChip]);
 
-  const resetAll = () => {
-    setSearch('');
-    setRegion('All');
-    setType('All');
-    setSeason('All');
-  };
+  const editorPickSlug = filtered.find((d) => d.featured)?.slug ?? null;
 
   return (
     <div className="bg-[#F6F1E7] text-[#14301F]">
-      {/* Editorial Light Header */}
-      <section className="border-b border-[#14301F]/14 pb-16 pt-36 sm:pb-20 sm:pt-44">
-        <div className="mx-auto flex max-w-7xl flex-col items-start gap-5 px-6 lg:px-10">
-          <span className="font-mono-label text-[10px] uppercase tracking-[0.28em] text-[#B08D57]">
-            Territories · {DESTINATIONS.length} Sanctuaries
-          </span>
-          <h1 className="font-display max-w-4xl text-[clamp(2.8rem,6.4vw,5.4rem)] font-light leading-[1.08] tracking-[-0.025em]">
-            <AnimatedText text="Horizons curated for quiet" mode="words" immediate />{' '}
-            <em className="italic text-[#B08D57]">
-              <AnimatedText text="stillness." mode="words" immediate delay={0.18} />
-            </em>
-          </h1>
-          <p className="max-w-2xl text-base leading-relaxed text-[#68706A] sm:text-lg">
-            Filter by continent, journey mood, or optimal season to discover our ten vetted sanctuaries across the globe.
-          </p>
-        </div>
-      </section>
+      <PageHero
+        eyebrow={`Global Archive · ${DESTINATIONS.length} Sanctuaries`}
+        title="Horizons crafted in stillness."
+        italicWord="stillness."
+        subtitle="Filter by continent, landscape, or search any territory to explore our personally scouted sanctuaries around the world."
+        breadcrumb={[{ label: 'Home', href: '/' }, { label: 'Destinations' }]}
+        image={{
+          src: '/images/travel/swiss-alps2.jpg',
+          alt: 'Alpine snow-draped peaks glowing softly at sunrise',
+        }}
+      />
 
-      {/* Filter Bar */}
-      <section className="mx-auto max-w-7xl px-6 py-12 lg:px-10">
-        <div className="rounded-2xl border border-[#14301F]/14 bg-white p-6 sm:p-8">
+      {/* Filter Bar & Editorial Grid */}
+      <section className="mx-auto max-w-7xl px-6 py-16 sm:py-24 lg:px-10 lg:py-28">
+        <SectionHeader
+          eyebrow="Selected Territories"
+          title="Places defined by architecture and light."
+          italicWord="architecture"
+          description="Every destination includes private aviation routing, vetted regional estates, and flexible seasonal windows."
+          actionLabel="View All Packages"
+          actionHref="/packages"
+        />
+
+        {/* Filter Bar */}
+        <div className="mt-10 rounded-2xl border border-[#14301F]/14 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="relative w-full lg:max-w-sm">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68706A]" />
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#68706A]"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Swiss Alps, Iceland, Ladakh..."
+                placeholder="Search Ladakh, Morocco, Kerala..."
                 aria-label="Search destinations"
-                className="w-full rounded-full border border-[#14301F]/15 bg-[#F6F1E7]/50 py-3 pl-11 pr-4 text-sm text-[#14301F] placeholder:text-[#68706A]/70 focus:border-[#B08D57] focus:outline-none"
+                className="min-h-[44px] w-full rounded-full border border-[#14301F]/15 bg-[#F6F1E7]/60 py-2.5 pl-11 pr-4 font-sans text-sm text-[#14301F] placeholder:text-[#68706A] focus:border-[#B08D57] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {REGIONS.map((item) => (
+            <div className="font-mono-label flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-[#68706A]">
+              <span>
+                Showing <strong className="text-[#14301F]">{filtered.length}</strong> of{' '}
+                {DESTINATIONS.length}
+              </span>
+              {(activeChip !== 'All' || search.trim().length > 0) && (
                 <button
-                  key={item}
                   type="button"
-                  onClick={() => setRegion(item)}
-                  className={`relative rounded-full px-4 py-2 text-xs font-medium tracking-wide transition-colors ${
-                    region === item
+                  onClick={() => {
+                    setActiveChip('All');
+                    setSearch('');
+                  }}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#14301F]/15 px-3 py-1 text-[10px] font-semibold text-[#14301F] transition-colors hover:border-[#B08D57] hover:text-[#B08D57]"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Filter destinations"
+            className="mt-5 flex flex-wrap gap-2 border-t border-[#14301F]/10 pt-5"
+          >
+            {FILTER_CHIPS.map((chip) => {
+              const isSelected = activeChip === chip;
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveChip(chip)}
+                  className={`relative min-h-[44px] rounded-full px-4 py-2 font-sans text-xs font-medium tracking-wide transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
+                    isSelected
                       ? 'text-[#F6F1E7]'
-                      : 'bg-[#F6F1E7] text-[#68706A] hover:text-[#14301F]'
+                      : 'border border-[#14301F]/15 bg-[#F6F1E7]/50 text-[#14301F] hover:border-[#B08D57]'
                   }`}
                 >
-                  {region === item && (
+                  {isSelected && (
                     <motion.span
-                      layoutId="regionChip"
-                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      layoutId="dest-chip-pill"
+                      transition={{ duration: 0.3, ease: EASE_EDITORIAL }}
                       className="absolute inset-0 rounded-full bg-[#14301F]"
                     />
                   )}
-                  <span className="relative z-10">{item}</span>
+                  <span className="relative z-10">{chip}</span>
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#14301F]/12 pt-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-label mr-2 text-[10px] uppercase tracking-[0.2em] text-[#68706A]">
-                Mood:
-              </span>
-              {TYPES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setType(item)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs transition-colors ${
-                    type === item
-                      ? 'bg-[#B08D57] font-medium text-[#F6F1E7]'
-                      : 'border border-[#14301F]/12 bg-white text-[#68706A] hover:border-[#14301F]/35'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-label mr-2 text-[10px] uppercase tracking-[0.2em] text-[#68706A]">
-                Season:
-              </span>
-              {SEASONS.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setSeason(item)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs transition-colors ${
-                    season === item
-                      ? 'bg-[#14301F] text-[#F6F1E7]'
-                      : 'border border-[#14301F]/12 bg-white text-[#68706A] hover:border-[#14301F]/35'
-                  }`}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="mt-10 flex items-center justify-between">
-          <p className="font-mono-label text-[11px] uppercase tracking-[0.22em] text-[#68706A]">
-            Showing {filtered.length} {filtered.length === 1 ? 'Destination' : 'Destinations'}
-          </p>
-          {(search || region !== 'All' || type !== 'All' || season !== 'All') && (
-            <button
-              type="button"
-              onClick={resetAll}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14301F] hover:text-[#B08D57]"
-            >
-              <X className="h-3.5 w-3.5" />
-              Reset filters
-            </button>
-          )}
-        </div>
-
-        <motion.div layout className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
+        {/* 3-Column Desktop Grid with Featured Editor's Pick Spanning 2 Columns */}
+        <motion.div
+          layout={!reduced}
+          className="mt-10 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3"
+        >
+          <AnimatePresence mode="popLayout">
             {filtered.map((dest, idx) => {
-              const waHref = buildWhatsAppLink({
-                type: 'destination',
-                destination: `${dest.name}, ${dest.country}`,
-              });
+              const isEditorsPick = editorPickSlug === dest.slug && filtered.length > 1;
+              const stats = destinationMeta.get(dest.slug) ?? { minPrice: 3200, toursCount: 1 };
+
               return (
                 <motion.article
                   key={dest.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
+                  layout={!reduced}
+                  initial={reduced ? false : { opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
+                  exit={reduced ? undefined : { opacity: 0, scale: 0.96 }}
                   transition={{
-                    duration: 0.5,
+                    duration: 0.45,
                     delay: Math.min(idx * 0.04, 0.2),
                     ease: EASE_EDITORIAL,
                   }}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 transition-shadow duration-500 hover:shadow-xl hover:shadow-[#14301F]/10"
+                  className={`group flex flex-col overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#B08D57]/45 hover:shadow-xl hover:shadow-[#14301F]/10 ${
+                    isEditorsPick ? 'md:col-span-2 lg:col-span-2' : ''
+                  }`}
                 >
                   <Link
                     href={`/destinations/${dest.slug}`}
-                    data-cursor="View"
-                    className="relative block h-64 w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+                    className={`relative block w-full overflow-hidden rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57] ${
+                      isEditorsPick ? 'h-72 sm:h-[340px]' : 'h-72'
+                    }`}
                   >
                     <BlurImage
                       src={dest.heroImage}
                       alt={`${dest.name}, ${dest.country}`}
                       fill
-                      sizes="(max-width: 768px) 92vw, 32vw"
-                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-106"
+                      sizes={
+                        isEditorsPick
+                          ? '(max-width: 1024px) 95vw, 64vw'
+                          : '(max-width: 768px) 95vw, 32vw'
+                      }
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     />
-                    <span className="font-mono-label absolute left-3.5 top-3.5 rounded-full bg-[#F6F1E7]/95 px-3 py-1 text-[10px] uppercase tracking-[0.2em] text-[#14301F]">
-                      {dest.region} · {dest.season}
-                    </span>
-                    <span className="absolute bottom-3.5 left-3.5 flex items-center gap-1 rounded-full bg-[#14301F]/90 px-3 py-1 text-xs font-medium text-[#F6F1E7]">
-                      <Star className="h-3.5 w-3.5 fill-[#B08D57] text-[#B08D57]" />
-                      {dest.rating}
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-[#0D2115]/60 via-transparent to-transparent"
+                    />
+
+                    {/* Top Tags */}
+                    <div className="absolute left-3.5 top-3.5 flex flex-wrap items-center gap-2">
+                      {isEditorsPick && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#B08D57] px-3 py-1 font-mono-label text-[10px] font-semibold uppercase tracking-[0.18em] text-[#FFFFFF]">
+                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          Editor&apos;s Pick
+                        </span>
+                      )}
+                      <span className="rounded-full bg-[#F6F1E7]/95 px-3 py-1 font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#14301F]">
+                        {dest.country} · {dest.region}
+                      </span>
+                    </div>
+
+                    <span className="absolute bottom-3.5 left-3.5 inline-flex items-center gap-1 rounded-full bg-[#14301F]/90 px-3 py-1 text-xs font-medium text-[#F6F1E7] backdrop-blur-sm">
+                      <Star className="h-3.5 w-3.5 fill-[#B08D57] text-[#B08D57]" aria-hidden="true" />
+                      <span>{dest.rating}</span>
                     </span>
                   </Link>
 
-                  <div className="flex flex-1 flex-col justify-between p-4">
+                  <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
                     <div>
-                      <div className="font-mono-label flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#B08D57]">
-                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{dest.country}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono-label inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
+                          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{dest.type}</span>
+                        </span>
+                        <span className="font-mono-label text-[10px] uppercase tracking-[0.18em] text-[#68706A]">
+                          {dest.bestTime}
+                        </span>
                       </div>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <Link href={`/destinations/${dest.slug}`}>
-                          <h2 className="font-display text-3xl font-normal leading-[1.1] text-[#14301F] transition-colors group-hover:text-[#B08D57]">
+
+                      <div className="mt-2.5 flex items-start justify-between gap-3">
+                        <Link
+                          href={`/destinations/${dest.slug}`}
+                          className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
+                        >
+                          <h2 className="font-display text-3xl font-normal leading-[1.08] text-[#14301F] transition-colors group-hover:text-[#967440] sm:text-[34px]">
                             {dest.name}
                           </h2>
                         </Link>
                         <Link
                           href={`/destinations/${dest.slug}`}
                           aria-label={`Explore ${dest.name}`}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#14301F]/15 text-[#14301F] transition-colors group-hover:bg-[#14301F] group-hover:text-[#F6F1E7]"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#14301F]/18 bg-[#F6F1E7]/60 text-[#14301F] transition-all duration-300 group-hover:border-[#14301F] group-hover:bg-[#14301F] group-hover:text-[#F6F1E7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]"
                         >
-                          <ArrowUpRight className="h-4 w-4" />
+                          <ArrowUpRight
+                            className="h-4 w-4 transition-transform duration-300 group-hover:rotate-45"
+                            aria-hidden="true"
+                          />
                         </Link>
                       </div>
-                      <p className="mt-2 line-clamp-2 text-sm text-[#68706A]">
-                        {dest.summary}
+
+                      <p className="mt-2.5 line-clamp-2 font-sans text-sm leading-[1.6] text-[#68706A]">
+                        {dest.tagline}
                       </p>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-[#14301F]/12 pt-3.5 text-xs">
-                      <span className="text-[#68706A]">{dest.bestTime}</span>
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-cursor="WhatsApp"
-                        className="inline-flex items-center gap-1.5 font-semibold text-[#14301F] hover:text-[#B08D57]"
+                    <div className="mt-5 flex items-center justify-between border-t border-[#14301F]/12 pt-4">
+                      <div>
+                        <span className="font-mono-label block text-[9px] uppercase tracking-[0.18em] text-[#68706A]">
+                          From Price
+                        </span>
+                        <span className="font-display text-xl font-medium text-[#14301F]">
+                          ${stats.minPrice.toLocaleString()}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/packages?destination=${dest.slug}`}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#EDE4D3] px-3.5 py-1.5 font-mono-label text-[10px] font-semibold uppercase tracking-[0.16em] text-[#14301F] transition-colors hover:bg-[#B08D57] hover:text-white"
                       >
-                        <MessageCircle className="h-3.5 w-3.5 text-[#B08D57]" aria-hidden="true" />
-                        <span>Enquire</span>
-                      </a>
+                        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {stats.toursCount} {stats.toursCount === 1 ? 'Tour' : 'Tours'}
+                        </span>
+                      </Link>
                     </div>
                   </div>
                 </motion.article>
@@ -261,20 +318,28 @@ export function DestinationsClient() {
         </motion.div>
 
         {filtered.length === 0 && (
-          <div className="mt-14 rounded-2xl border border-[#14301F]/14 bg-white p-12 text-center">
+          <div className="mt-12 rounded-2xl border border-[#14301F]/14 bg-white p-12 text-center">
             <p className="font-display text-3xl font-light text-[#14301F]">
-              No matching territories found.
+              No sanctuaries match your filter.
             </p>
             <button
               type="button"
-              onClick={resetAll}
-              className="mt-6 rounded-full bg-[#14301F] px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#F6F1E7]"
+              onClick={() => {
+                setActiveChip('All');
+                setSearch('');
+              }}
+              className="mt-6 min-h-[44px] rounded-full bg-[#14301F] px-7 py-3 font-mono-label text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F6F1E7] transition-colors hover:bg-[#B08D57]"
             >
               Show All Destinations
             </button>
           </div>
         )}
       </section>
+
+      <JourneyCtaBand
+        titleBefore="Chart a bespoke route to any "
+        titleItalic="horizon."
+      />
     </div>
   );
 }

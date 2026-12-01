@@ -16,8 +16,12 @@ import {
   Star,
 } from 'lucide-react';
 import type { Destination, TravelPackage } from '@/types/travel';
+import { FAQS } from '@/data/home';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { BlurImage } from '@/components/ui/BlurImage';
+import { Accordion } from '@/components/ui/Accordion';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { JourneyCtaBand } from '@/components/ui/JourneyCtaBand';
 import { WhatsAppButton } from '@/components/ui/WhatsAppButton';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { EASE_EDITORIAL } from '@/lib/motion';
@@ -104,9 +108,33 @@ export function DestinationDetailClient({
         </motion.div>
 
         <div className="relative z-30 mx-auto w-full max-w-7xl px-6 lg:px-10">
+          <nav aria-label="Breadcrumb" className="mb-4">
+            <ol className="font-mono-label flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-[#F6F1E7]/75">
+              <li>
+                <Link href="/" className="hover:text-[#ECD19D]">
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-[#B08D57]">
+                /
+              </li>
+              <li>
+                <Link href="/destinations" className="hover:text-[#ECD19D]">
+                  Destinations
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-[#B08D57]">
+                /
+              </li>
+              <li aria-current="page" className="text-[#ECD19D]">
+                {destination.name}
+              </li>
+            </ol>
+          </nav>
+
           <Link
             href="/destinations"
-            className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[#F6F1E7]/25 bg-[#14301F]/65 px-4 py-1.5 text-[10px] uppercase tracking-[0.22em] text-[#F6F1E7] backdrop-blur-md hover:border-[#B08D57]"
+            className="font-mono-label inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#F6F1E7]/25 bg-[#14301F]/65 px-4 py-1.5 text-[10px] uppercase tracking-[0.22em] text-[#F6F1E7] backdrop-blur-md hover:border-[#B08D57]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All Destinations</span>
@@ -400,15 +428,19 @@ export function DestinationDetailClient({
         {/* Related Packages */}
         {relatedPackages.length > 0 && (
           <div className="mt-24 border-t border-[#14301F]/14 pt-16">
-            <h3 className="font-display text-4xl font-light text-[#14301F]">
-              Related Curated Journeys
-            </h3>
-            <div className="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            <SectionHeader
+              eyebrow="Paired Itineraries"
+              title="Related Curated Journeys."
+              italicWord="Curated"
+              actionLabel="View All Packages"
+              actionHref="/packages"
+            />
+            <div className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
               {relatedPackages.map((pkg) => (
                 <Link
                   key={pkg.id}
                   href={`/packages/${pkg.slug}`}
-                  className="group overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 transition-shadow hover:shadow-xl"
+                  className="group overflow-hidden rounded-2xl border border-[#14301F]/14 bg-white p-3.5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
                 >
                   <div className="relative h-56 overflow-hidden rounded-xl">
                     <BlurImage
@@ -416,14 +448,14 @@ export function DestinationDetailClient({
                       alt={pkg.title}
                       fill
                       sizes="360px"
-                      className="object-cover transition-transform duration-700 group-hover:scale-106"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
                     />
                   </div>
                   <div className="p-4">
                     <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
                       {pkg.durationLabel}
                     </span>
-                    <h4 className="font-display mt-1.5 text-2xl font-normal text-[#14301F] group-hover:text-[#B08D57]">
+                    <h4 className="font-display mt-1.5 text-2xl font-normal text-[#14301F] group-hover:text-[#967440]">
                       {pkg.title}
                     </h4>
                     <p className="mt-2 font-display text-xl font-medium text-[#14301F]">
@@ -435,7 +467,32 @@ export function DestinationDetailClient({
             </div>
           </div>
         )}
+
+        {/* Territory FAQ Accordion */}
+        <div className="mt-24 border-t border-[#14301F]/14 pt-16">
+          <SectionHeader
+            eyebrow="Practical Clarity"
+            title={`Planning notes for ${destination.name}.`}
+            italicWord={destination.name}
+          />
+          <div className="mt-10 max-w-4xl">
+            <Accordion
+              theme="dark"
+              items={FAQS.slice(0, 4).map((f) => ({
+                id: f.id,
+                tag: f.category,
+                title: f.question,
+                content: f.answer,
+              }))}
+            />
+          </div>
+        </div>
       </section>
+
+      <JourneyCtaBand
+        titleBefore={`Design your ${destination.name} voyage with `}
+        titleItalic="us."
+      />
 
       {/* Mobile Sticky Bottom WhatsApp Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-[45] border-t border-[#F6F1E7]/15 bg-[#14301F]/95 px-4 py-3 backdrop-blur-md md:hidden">

@@ -14,19 +14,37 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { TravelPackage } from '@/types/travel';
+import dynamic from 'next/dynamic';
+import type { Destination, TravelPackage } from '@/types/travel';
+import { FAQS } from '@/data/home';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import { BlurImage } from '@/components/ui/BlurImage';
 import { Accordion } from '@/components/ui/Accordion';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { JourneyCtaBand } from '@/components/ui/JourneyCtaBand';
 import { WhatsAppButton } from '@/components/ui/WhatsAppButton';
 import { EASE_EDITORIAL } from '@/lib/motion';
 
+const InteractiveMap = dynamic(
+  () => import('@/components/ui/InteractiveMap').then((m) => m.InteractiveMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[340px] items-center justify-center rounded-2xl bg-[#EDE4D3] font-mono-label text-xs uppercase tracking-[0.2em] text-[#14301F]">
+        Loading Route Map...
+      </div>
+    ),
+  }
+);
+
 export function PackageDetailClient({
   pkg,
+  destination,
   related,
 }: {
   pkg: TravelPackage;
+  destination?: Destination;
   related: TravelPackage[];
 }) {
   const reduced = useReducedMotion();
@@ -57,9 +75,33 @@ export function PackageDetailClient({
       {/* Editorial Light Header + Gallery */}
       <section className="border-b border-[#14301F]/14 pb-16 pt-32 sm:pt-36">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
+          <nav aria-label="Breadcrumb" className="mb-4">
+            <ol className="font-mono-label flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-[#68706A]">
+              <li>
+                <Link href="/" className="hover:text-[#14301F]">
+                  Home
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-[#B08D57]">
+                /
+              </li>
+              <li>
+                <Link href="/packages" className="hover:text-[#14301F]">
+                  Packages
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-[#B08D57]">
+                /
+              </li>
+              <li aria-current="page" className="text-[#14301F]">
+                {pkg.title}
+              </li>
+            </ol>
+          </nav>
+
           <Link
             href="/packages"
-            className="font-mono-label inline-flex items-center gap-2 rounded-full border border-[#14301F]/20 px-4 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#14301F] hover:border-[#B08D57]"
+            className="font-mono-label inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#14301F]/20 px-4 py-1.5 text-[10px] uppercase tracking-[0.2em] text-[#14301F] hover:border-[#B08D57]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All Packages</span>
@@ -225,6 +267,46 @@ export function PackageDetailClient({
               </div>
             </div>
 
+            {/* Featured Sanctuary Stays & Map */}
+            {destination && (
+              <div className="space-y-6">
+                <div>
+                  <span className="font-mono-label text-[10px] uppercase tracking-[0.24em] text-[#B08D57]">
+                    Estates &amp; Geography
+                  </span>
+                  <h3 className="font-display mt-2 text-3xl font-light text-[#14301F] sm:text-4xl">
+                    Key Landmarks &amp; Route Coordinates
+                  </h3>
+                </div>
+                <InteractiveMap
+                  center={destination.coordinates}
+                  markers={destination.pointsOfInterest}
+                  heightClass="h-[340px]"
+                />
+              </div>
+            )}
+
+            {/* Package FAQs */}
+            <div>
+              <span className="font-mono-label text-[10px] uppercase tracking-[0.24em] text-[#B08D57]">
+                Good to Know
+              </span>
+              <h3 className="font-display mt-2 text-3xl font-light text-[#14301F] sm:text-4xl">
+                Booking &amp; Tailoring FAQs
+              </h3>
+              <div className="mt-6">
+                <Accordion
+                  theme="dark"
+                  items={FAQS.slice(0, 4).map((f) => ({
+                    id: f.id,
+                    tag: f.category,
+                    title: f.question,
+                    content: f.answer,
+                  }))}
+                />
+              </div>
+            </div>
+
             {pkg.reviews.length > 0 && (
               <div>
                 <h3 className="font-display text-3xl font-light text-[#14301F]">
@@ -378,9 +460,13 @@ export function PackageDetailClient({
         </div>
 
         <div className="mt-24 border-t border-[#14301F]/14 pt-16">
-          <h3 className="font-display text-4xl font-light text-[#14301F]">
-            You may also like
-          </h3>
+          <SectionHeader
+            eyebrow="Continue Exploring"
+            title="Similar curated voyages."
+            italicWord="curated"
+            actionLabel="All Packages"
+            actionHref="/packages"
+          />
           <div className="mt-8 flex gap-6 overflow-x-auto pb-4">
             {related.map((item) => (
               <Link
@@ -394,14 +480,14 @@ export function PackageDetailClient({
                     alt={item.title}
                     fill
                     sizes="360px"
-                    className="object-cover transition-transform duration-700 group-hover:scale-106"
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 </div>
                 <div className="p-4">
                   <span className="font-mono-label text-[10px] uppercase tracking-[0.2em] text-[#B08D57]">
                     {item.destinationName} · {item.durationLabel}
                   </span>
-                  <h4 className="font-display mt-1.5 text-2xl font-normal text-[#14301F] group-hover:text-[#B08D57]">
+                  <h4 className="font-display mt-1.5 text-2xl font-normal text-[#14301F] group-hover:text-[#967440]">
                     {item.title}
                   </h4>
                   <p className="mt-2 font-display text-xl font-medium text-[#14301F]">
@@ -413,6 +499,11 @@ export function PackageDetailClient({
           </div>
         </div>
       </section>
+
+      <JourneyCtaBand
+        titleBefore="Tailor every detail of this route with "
+        titleItalic="us."
+      />
 
       {/* Mobile Sticky Bottom WhatsApp Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-[45] border-t border-[#F6F1E7]/15 bg-[#14301F]/95 px-4 py-3 backdrop-blur-md md:hidden">
